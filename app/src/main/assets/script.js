@@ -2,6 +2,7 @@ const CODE_A = '8823';
 const CODE_B = '352411';
 
 const passwordInput = document.getElementById('password');
+const unlockBtn = document.getElementById('unlock-btn');
 const messageEl = document.getElementById('message');
 const loginView = document.getElementById('login-view');
 const osView = document.getElementById('os-view');
@@ -37,15 +38,24 @@ const installedBySession = {
   B: new Set(['insta', 'youtube', 'google', 'notes', 'music'])
 };
 
-passwordInput.addEventListener('input', () => {
-  passwordInput.value = passwordInput.value.replace(/[^0-9]/g, '');
-});
+if (passwordInput) {
+  passwordInput.addEventListener('input', () => {
+    passwordInput.value = passwordInput.value.replace(/[^0-9]/g, '');
+  });
 
-passwordInput.addEventListener('keydown', (event) => {
-  if (event.key === 'Enter') {
+  passwordInput.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      login();
+    }
+  });
+}
+
+if (unlockBtn) {
+  unlockBtn.addEventListener('click', () => {
     login();
-  }
-});
+  });
+}
 
 if (notesArea) {
   notesArea.addEventListener('input', () => {
@@ -106,16 +116,18 @@ updateClock();
 /** @param {HTMLElement | null} target */
 function showScreen(target) {
   if (!target) return;
-  if (loginView) loginView.hidden = true;
-  if (osView) osView.hidden = true;
-  if (storeView) storeView.hidden = true;
-  if (notesView) notesView.hidden = true;
-  if (musicView) musicView.hidden = true;
+  [loginView, osView, storeView, notesView, musicView].forEach((view) => {
+    if (view) {
+      view.hidden = true;
+      view.style.display = 'none';
+    }
+  });
   target.hidden = false;
+  target.style.display = 'flex';
 }
 
 function login() {
-  const pin = passwordInput ? passwordInput.value : '';
+  const pin = passwordInput ? passwordInput.value.trim() : '';
   if (messageEl) messageEl.textContent = '';
 
   if (!pin) {
@@ -176,6 +188,7 @@ function renderHomeApps() {
 
   STORE_APPS.filter((app) => installed.has(app.id)).forEach((app) => {
     const tile = document.createElement('button');
+    tile.type = 'button';
     tile.className = 'app-tile';
     tile.innerHTML = `
       <span class="app-icon">${app.icon}</span>
@@ -213,7 +226,7 @@ function renderStore() {
           <div class="store-cat">${app.category}</div>
         </div>
       </div>
-      <button class="get-btn ${isInstalled ? 'installed' : ''}">
+      <button type="button" class="get-btn ${isInstalled ? 'installed' : ''}">
         ${isInstalled ? 'Remove' : 'Get'}
       </button>
     `;
@@ -230,3 +243,4 @@ function renderStore() {
     storeListEl.appendChild(row);
   });
 }
+ 
