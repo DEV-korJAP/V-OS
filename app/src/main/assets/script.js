@@ -6,71 +6,120 @@ const messageEl = document.getElementById('message');
 const loginView = document.getElementById('login-view');
 const osView = document.getElementById('os-view');
 const storeView = document.getElementById('store-view');
+const notesView = document.getElementById('notes-view');
+const musicView = document.getElementById('music-view');
 const homeAppsEl = document.getElementById('home-apps');
 const storeListEl = document.getElementById('store-list');
 const liveTimeEl = document.getElementById('live-time');
 const liveDateEl = document.getElementById('live-date');
+const notesArea = document.getElementById('notes-area');
 
 let activeSession = null;
 
-// Catalog of apps available in the V-OS App Store
-const STORE_APPS = [
-  { id: 'insta', name: 'Instagram', icon: '📸', category: 'Social' },
-  { id: 'youtube', name: 'YouTube', icon: '▶️', category: 'Video' },
-  { id: 'google', name: 'Google', icon: '🔍', category: 'Browser' },
-  { id: 'maps', name: 'Maps', icon: '🗺️', category: 'Navigation' },
-  { id: 'music', name: 'Music', icon: '🎵', category: 'Audio' },
-  { id: 'notes', name: 'Notes', icon: '📝', category: 'Productivity' }
-];
-
-// Separate installed app lists per session
-const installedBySession = {
-  A: new Set(['google']),
-  B: new Set(['insta', 'youtube', 'google'])
+const PACKAGE_NAMES = {
+  insta: 'com.instagram.android',
+  youtube: 'com.google.android.youtube',
+  google: 'com.google.android.googlequicksearchbox',
+  maps: 'com.google.android.apps.maps'
 };
 
-// Restrict PIN input to digits only
+const STORE_APPS = [
+  { id: 'insta', name: 'Instagram', icon: '📸', category: 'Social', type: 'url', url: 'https://www.instagram.com' },
+  { id: 'youtube', name: 'YouTube', icon: '▶️', category: 'Video', type: 'url', url: 'https://www.youtube.com' },
+  { id: 'google', name: 'Google', icon: '🔍', category: 'Browser', type: 'url', url: 'https://www.google.com' },
+  { id: 'maps', name: 'Maps', icon: '🗺️', category: 'Navigation', type: 'url', url: 'https://maps.google.com' },
+  { id: 'music', name: 'Music', icon: '🎵', category: 'Audio', type: 'internal' },
+  { id: 'notes', name: 'Notes', icon: '📝', category: 'Productivity', type: 'internal' }
+];
+
+const installedBySession = {
+  A: new Set(['google', 'notes']),
+  B: new Set(['insta', 'youtube', 'google', 'notes', 'music'])
+};
+
 passwordInput.addEventListener('input', () => {
   passwordInput.value = passwordInput.value.replace(/[^0-9]/g, '');
 });
 
-// Submit on Enter key
 passwordInput.addEventListener('keydown', (event) => {
   if (event.key === 'Enter') {
     login();
   }
 });
 
-// Update local clock every second
+if (notesArea) {
+  notesArea.addEventListener('input', () => {
+    if (activeSession) {
+      localStorage.setItem(`vos_notes_${activeSession}`, notesArea.value);
+    }
+  });
+}
+
+const tracks = ['Chill Beat 01', 'Night Drive', 'Lo-Fi Study'];
+let currentTrack = 0;
+let isPlaying = false;
+
+function updateMusicUI() {
+  const titleEl = document.getElementById('track-title');
+  const statusEl = document.getElementById('track-status');
+  const playBtn = document.getElementById('play-btn');
+  if (titleEl) titleEl.textContent = tracks[currentTrack];
+  if (statusEl) statusEl.textContent = isPlaying ? 'Playing...' : 'Paused';
+  if (playBtn) playBtn.textContent = isPlaying ? 'Pause' : 'Play';
+}
+
+function togglePlay() {
+  isPlaying = !isPlaying;
+  updateMusicUI();
+}
+
+function prevTrack() {
+  currentTrack = (currentTrack - 1 + tracks.length) % tracks.length;
+  updateMusicUI();
+}
+
+function nextTrack() {
+  currentTrack = (currentTrack + 1) % tracks.length;
+  updateMusicUI();
+}
+
 function updateClock() {
   const now = new Date();
-  liveTimeEl.textContent = now.toLocaleTimeString([], {
-    hour: '2-digit',
-    minute: '2-digit'
-  });
-  liveDateEl.textContent = now.toLocaleDateString([], {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric'
-  });
+  if (liveTimeEl) {
+    liveTimeEl.textContent = now.toLocaleTimeString([], {
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  }
+  if (liveDateEl) {
+    liveDateEl.textContent = now.toLocaleDateString([], {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric'
+    });
+  }
 }
 
 setInterval(updateClock, 1000);
 updateClock();
 
+/** @param {HTMLElement | null} target */
 function showScreen(target) {
-  loginView.hidden = true;
-  osView.hidden = true;
-  storeView.hidden = true;
+  if (!target) return;
+  if (loginView) loginView.hidden = true;
+  if (osView) osView.hidden = true;
+  if (storeView) storeView.hidden = true;
+  if (notesView) notesView.hidden = true;
+  if (musicView) musicView.hidden = true;
   target.hidden = false;
 }
 
 function login() {
-  const pin = passwordInput.value;
-  messageEl.textContent = '';
+  const pin = passwordInput ? passwordInput.value : '';
+  if (messageEl) messageEl.textContent = '';
 
   if (!pin) {
-    messageEl.textContent = 'Please enter a passcode.';
+    if (messageEl) messageEl.textContent = 'Please enter a passcode.';
     return;
   }
 
@@ -79,23 +128,49 @@ function login() {
   } else if (pin === CODE_B) {
     activeSession = 'B';
   } else {
-    messageEl.textContent = 'Invalid passcode.';
+    if (messageEl) messageEl.textContent = 'Invalid passcode.';
     return;
   }
 
-  passwordInput.value = '';
+  if (passwordInput) passwordInput.value = '';
   renderHomeApps();
   showScreen(osView);
 }
 
 function lock() {
   activeSession = null;
-  passwordInput.value = '';
-  messageEl.textContent = '';
+  if (passwordInput) passwordInput.value = '';
+  if (messageEl) messageEl.textContent = '';
   showScreen(loginView);
 }
 
+function openApp(app) {
+  if (app.type === 'url') {
+    if (window.AndroidOS && PACKAGE_NAMES[app.id]) {
+      window.AndroidOS.launchApp(PACKAGE_NAMES[app.id]);
+    } else {
+      window.open(app.url, '_blank', 'noopener,noreferrer');
+    }
+    return;
+  }
+
+  if (app.id === 'notes') {
+    if (notesArea) {
+      notesArea.value = localStorage.getItem(`vos_notes_${activeSession}`) || '';
+    }
+    showScreen(notesView);
+  } else if (app.id === 'music') {
+    updateMusicUI();
+    showScreen(musicView);
+  }
+}
+
+function closeSubApp() {
+  showScreen(osView);
+}
+
 function renderHomeApps() {
+  if (!activeSession || !homeAppsEl) return;
   const installed = installedBySession[activeSession];
   homeAppsEl.innerHTML = '';
 
@@ -106,7 +181,7 @@ function renderHomeApps() {
       <span class="app-icon">${app.icon}</span>
       <span class="app-name">${app.name}</span>
     `;
-    tile.onclick = () => alert(`Opening ${app.name}...`);
+    tile.onclick = () => openApp(app);
     homeAppsEl.appendChild(tile);
   });
 }
@@ -122,6 +197,7 @@ function closeAppStore() {
 }
 
 function renderStore() {
+  if (!activeSession || !storeListEl) return;
   const installed = installedBySession[activeSession];
   storeListEl.innerHTML = '';
 
