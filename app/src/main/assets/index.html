@@ -41,17 +41,33 @@
     <div class="app-grid" id="home-apps"></div>
 
     <nav class="dock">
-      <button type="button" class="dock-btn" onclick="openAppStore()">App Store</button>
+      <button type="button" class="dock-btn" onclick="openAddAppTab()">Add App</button>
       <button type="button" class="dock-btn lock-btn" onclick="lock()">Lock</button>
     </nav>
   </section>
 
-  <section id="store-view" class="store-screen" hidden>
+  <section id="add-app-view" class="store-screen" hidden>
     <header class="store-header">
-      <h2>V-OS App Store</h2>
-      <button type="button" class="close-btn" onclick="closeAppStore()">Done</button>
+      <h2>Add App to Home</h2>
+      <button type="button" class="close-btn" onclick="closeAddAppTab()">Done</button>
     </header>
-    <div class="store-list" id="store-list"></div>
+
+    <div class="add-form">
+      <label class="field-label" for="new-app-name">App Name</label>
+      <input id="new-app-name" class="text-input" type="text" placeholder="e.g. Camera, TikTok, Chat">
+
+      <label class="field-label" for="new-app-target">Package Name or Website URL</label>
+      <input id="new-app-target" class="text-input" type="text" placeholder="e.g. com.sec.android.app.camera or https://...">
+
+      <div class="field-label">Icon Pack</div>
+      <div id="icon-pack-picker" class="icon-pack-grid"></div>
+
+      <button type="button" class="save-app-btn" onclick="addCustomApp()">Add to Home Screen</button>
+      <p id="add-app-status" class="notes-status"></p>
+    </div>
+
+    <div class="field-label">Current Home Apps (Tap Remove to delete)</div>
+    <div id="custom-app-list" class="store-list"></div>
   </section>
 
   <section id="notes-view" class="store-screen" hidden>

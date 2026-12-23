@@ -6,37 +6,57 @@ const unlockBtn = document.getElementById('unlock-btn');
 const messageEl = document.getElementById('message');
 const loginView = document.getElementById('login-view');
 const osView = document.getElementById('os-view');
-const storeView = document.getElementById('store-view');
+const addAppView = document.getElementById('add-app-view');
 const notesView = document.getElementById('notes-view');
 const musicView = document.getElementById('music-view');
 const homeAppsEl = document.getElementById('home-apps');
-const storeListEl = document.getElementById('store-list');
 const liveTimeEl = document.getElementById('live-time');
 const liveDateEl = document.getElementById('live-date');
 const notesArea = document.getElementById('notes-area');
 
+const newAppNameInput = document.getElementById('new-app-name');
+const newAppTargetInput = document.getElementById('new-app-target');
+const iconPackPickerEl = document.getElementById('icon-pack-picker');
+const customAppListEl = document.getElementById('custom-app-list');
+const addAppStatusEl = document.getElementById('add-app-status');
+
 let activeSession = null;
 
-const PACKAGE_NAMES = {
-  insta: 'com.instagram.android',
-  youtube: 'com.google.android.youtube',
-  google: 'com.google.android.googlequicksearchbox',
-  maps: 'com.google.android.apps.maps'
+const ICON_PACK = ['📱', '🚀', '⚡', '🔥', '🎮', '🌐', '📷', '🎵', '📝', '🗺️', '💬', '⚙️'];
+let selectedIcon = ICON_PACK[0];
+
+const DEFAULT_APPS_BY_SESSION = {
+  A: [
+    { id: 'google', name: 'Google', icon: '🌐', type: 'url', target: 'https://www.google.com', packageName: 'com.google.android.googlequicksearchbox' },
+    { id: 'notes', name: 'Notes', icon: '📝', type: 'internal', target: 'notes' }
+  ],
+  B: [
+    { id: 'insta', name: 'Instagram', icon: '📷', type: 'url', target: 'https://www.instagram.com', packageName: 'com.instagram.android' },
+    { id: 'youtube', name: 'YouTube', icon: '▶️', type: 'url', target: 'https://www.youtube.com', packageName: 'com.google.android.youtube' },
+    { id: 'google', name: 'Google', icon: '🌐', type: 'url', target: 'https://www.google.com', packageName: 'com.google.android.googlequicksearchbox' },
+    { id: 'notes', name: 'Notes', icon: '📝', type: 'internal', target: 'notes' },
+    { id: 'music', name: 'Music', icon: '🎵', type: 'internal', target: 'music' }
+  ]
 };
 
-const STORE_APPS = [
-  { id: 'insta', name: 'Instagram', icon: '📸', category: 'Social', type: 'url', url: 'https://www.instagram.com' },
-  { id: 'youtube', name: 'YouTube', icon: '▶️', category: 'Video', type: 'url', url: 'https://www.youtube.com' },
-  { id: 'google', name: 'Google', icon: '🔍', category: 'Browser', type: 'url', url: 'https://www.google.com' },
-  { id: 'maps', name: 'Maps', icon: '🗺️', category: 'Navigation', type: 'url', url: 'https://maps.google.com' },
-  { id: 'music', name: 'Music', icon: '🎵', category: 'Audio', type: 'internal' },
-  { id: 'notes', name: 'Notes', icon: '📝', category: 'Productivity', type: 'internal' }
-];
+function getSessionApps(session) {
+  const storageKey = `vos_apps_${session}`;
+  const saved = localStorage.getItem(storageKey);
+  if (saved) {
+    try {
+      return JSON.parse(saved);
+    } catch (_) {
+      // Fall back to default apps if saved JSON is invalid
+    }
+  }
+  const initial = DEFAULT_APPS_BY_SESSION[session] || [];
+  localStorage.setItem(storageKey, JSON.stringify(initial));
+  return initial;
+}
 
-const installedBySession = {
-  A: new Set(['google', 'notes']),
-  B: new Set(['insta', 'youtube', 'google', 'notes', 'music'])
-};
+function saveSessionApps(session, apps) {
+  localStorage.setItem(`vos_apps_${session}`, JSON.stringify(apps));
+}
 
 if (passwordInput) {
   passwordInput.addEventListener('input', () => {
@@ -116,7 +136,7 @@ updateClock();
 /** @param {HTMLElement | null} target */
 function showScreen(target) {
   if (!target) return;
-  [loginView, osView, storeView, notesView, musicView].forEach((view) => {
+  [loginView, osView, addAppView, notesView, musicView].forEach((view) => {
     if (view) {
       view.hidden = true;
       view.style.display = 'none';
@@ -157,23 +177,38 @@ function lock() {
 }
 
 function openApp(app) {
-  if (app.type === 'url') {
-    if (window.AndroidOS && PACKAGE_NAMES[app.id]) {
-      window.AndroidOS.launchApp(PACKAGE_NAMES[app.id]);
-    } else {
-      window.open(app.url, '_blank', 'noopener,noreferrer');
+  if (app.type === 'internal') {
+    if (app.target === 'notes') {
+      if (notesArea) {
+        notesArea.value = localStorage.getItem(`vos_notes_${activeSession}`) || '';
+      }
+      showScreen(notesView);
+      return;
     }
+    if (app.target === 'music') {
+      updateMusicUI();
+      showScreen(musicView);
+      return;
+    }
+  }
+
+  const target = (app.target || '').trim();
+  const isUrl = target.startsWith('http://') || target.startsWith('https://');
+
+  if (!isUrl && window.AndroidOS && target) {
+    window.AndroidOS.launchApp(target);
     return;
   }
 
-  if (app.id === 'notes') {
-    if (notesArea) {
-      notesArea.value = localStorage.getItem(`vos_notes_${activeSession}`) || '';
-    }
-    showScreen(notesView);
-  } else if (app.id === 'music') {
-    updateMusicUI();
-    showScreen(musicView);
+  if (app.packageName && window.AndroidOS) {
+    window.AndroidOS.launchApp(app.packageName);
+    return;
+  }
+
+  if (isUrl) {
+    window.open(target, '_blank', 'noopener,noreferrer');
+  } else if (window.AndroidOS && target) {
+    window.AndroidOS.launchApp(target);
   }
 }
 
@@ -183,10 +218,10 @@ function closeSubApp() {
 
 function renderHomeApps() {
   if (!activeSession || !homeAppsEl) return;
-  const installed = installedBySession[activeSession];
+  const apps = getSessionApps(activeSession);
   homeAppsEl.innerHTML = '';
 
-  STORE_APPS.filter((app) => installed.has(app.id)).forEach((app) => {
+  apps.forEach((app) => {
     const tile = document.createElement('button');
     tile.type = 'button';
     tile.className = 'app-tile';
@@ -199,23 +234,29 @@ function renderHomeApps() {
   });
 }
 
-function openAppStore() {
-  renderStore();
-  showScreen(storeView);
+function renderIconPack() {
+  if (!iconPackPickerEl) return;
+  iconPackPickerEl.innerHTML = '';
+
+  ICON_PACK.forEach((icon) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `icon-choice ${selectedIcon === icon ? 'selected' : ''}`;
+    btn.textContent = icon;
+    btn.onclick = () => {
+      selectedIcon = icon;
+      renderIconPack();
+    };
+    iconPackPickerEl.appendChild(btn);
+  });
 }
 
-function closeAppStore() {
-  renderHomeApps();
-  showScreen(osView);
-}
+function renderManageAppList() {
+  if (!activeSession || !customAppListEl) return;
+  const apps = getSessionApps(activeSession);
+  customAppListEl.innerHTML = '';
 
-function renderStore() {
-  if (!activeSession || !storeListEl) return;
-  const installed = installedBySession[activeSession];
-  storeListEl.innerHTML = '';
-
-  STORE_APPS.forEach((app) => {
-    const isInstalled = installed.has(app.id);
+  apps.forEach((app, index) => {
     const row = document.createElement('div');
     row.className = 'store-item';
     row.innerHTML = `
@@ -223,24 +264,59 @@ function renderStore() {
         <span class="store-icon">${app.icon}</span>
         <div>
           <div class="store-name">${app.name}</div>
-          <div class="store-cat">${app.category}</div>
+          <div class="store-cat">${app.target || 'Built-in'}</div>
         </div>
       </div>
-      <button type="button" class="get-btn ${isInstalled ? 'installed' : ''}">
-        ${isInstalled ? 'Remove' : 'Get'}
-      </button>
+      <button type="button" class="get-btn installed">Remove</button>
     `;
 
     row.querySelector('button').onclick = () => {
-      if (installed.has(app.id)) {
-        installed.delete(app.id);
-      } else {
-        installed.add(app.id);
-      }
-      renderStore();
+      const updated = getSessionApps(activeSession).filter((_, i) => i !== index);
+      saveSessionApps(activeSession, updated);
+      renderManageAppList();
     };
 
-    storeListEl.appendChild(row);
+    customAppListEl.appendChild(row);
   });
 }
- 
+
+function addCustomApp() {
+  if (!activeSession) return;
+  const name = newAppNameInput ? newAppNameInput.value.trim() : '';
+  const rawTarget = newAppTargetInput ? newAppTargetInput.value.trim() : '';
+
+  if (!name || !rawTarget) {
+    if (addAppStatusEl) addAppStatusEl.textContent = 'Enter both an app name and a package name or URL.';
+    return;
+  }
+
+  const isUrl = rawTarget.startsWith('http://') || rawTarget.startsWith('https://');
+  const apps = getSessionApps(activeSession);
+
+  apps.push({
+    id: `${Date.now()}`,
+    name,
+    icon: selectedIcon,
+    type: isUrl ? 'url' : 'package',
+    target: rawTarget
+  });
+
+  saveSessionApps(activeSession, apps);
+  if (newAppNameInput) newAppNameInput.value = '';
+  if (newAppTargetInput) newAppTargetInput.value = '';
+  if (addAppStatusEl) addAppStatusEl.textContent = `Added ${name} (${selectedIcon}).`;
+  renderManageAppList();
+}
+
+function openAddAppTab() {
+  selectedIcon = ICON_PACK[0];
+  if (addAppStatusEl) addAppStatusEl.textContent = '';
+  renderIconPack();
+  renderManageAppList();
+  showScreen(addAppView);
+}
+
+function closeAddAppTab() {
+  renderHomeApps();
+  showScreen(osView);
+}
